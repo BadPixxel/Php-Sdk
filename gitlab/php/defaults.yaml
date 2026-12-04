@@ -25,7 +25,25 @@
 # Set any variables we need
 variables:
   COMPOSER_MEMORY_LIMIT:        -1
+  COMPOSER_CACHE_DIR:           "$CI_PROJECT_DIR/.cache/composer"
   SYMFONY_DEPRECATIONS_HELPER:  disabled
+
+################################################################
+# Composer Download Cache, Shared by All Jobs & Pipelines
+#
+# Every job runs a composer update in a fresh container: without a
+# cache, each one downloads all packages again, the GitLab hosted ones
+# as repository archives. GitLab.com rate limits archive downloads per
+# user, tokens included: a pipeline (jobs + retries) hits HTTP 429 and
+# composer fails. Same key on all branches, protected or not, so every
+# pipeline of the project reuses the downloads.
+default:
+    cache:
+        key:            composer
+        paths:
+            - .cache/composer/
+        unprotect:      true
+        when:           always
 
 ################################################################
 # Define Default Image
@@ -51,8 +69,8 @@ stages:
         - composer update
     after_script:
         ################################################################################
-        # Run After Script
-        - curl -s https://raw.githubusercontent.com/BadPixxel/Php-Sdk/main/ci/after.sh | sh
+        # Show Project Statistics (skipped if composer install failed)
+        - test -f vendor/badpixxel/php-sdk/make/stats.mk && make -f vendor/badpixxel/php-sdk/make/stats.mk stats || true
 
 ################################################################
 # Quality Tests
