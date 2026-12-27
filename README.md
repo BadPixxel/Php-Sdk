@@ -118,6 +118,18 @@ tests:php-8.4:
         - cat vendor/badpixxel/php-sdk/ci/grumphp.sh | sh
 ```
 
+#### Functional tests with a web server
+
+For a project that includes `gitlab/php/defaults.yaml`, extend `.functional-web`
+to start a local server before PHPUnit. Set `SERVER_NAME` to
+`http://localhost:8000` in your project's `phpunit.xml.dist`.
+
+Images with FrankenPHP serve `public/` if it exists, otherwise `tests/public/`.
+Set the job variable `WEB_ROOT` to override this choice, for example when both
+directories exist. The test server listens on `127.0.0.1:8000` independently of
+the image's port 80 server. Images without FrankenPHP use the Symfony CLI
+and its own document root detection.
+
 ### 7. Custom GrumPHP tasks
 
 Exposed through the `BadPixxel\PhpSdk\Extension\Loader` extension:
