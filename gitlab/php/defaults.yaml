@@ -130,9 +130,35 @@ stages:
     ################################################################################
     # Run Test Script
     script:
-        # Install Symfony CLI
-        - wall-e add:symfony
-        # Start Web Server
-        - symfony serve -d
+        # The Symfony CLI needs php-cgi, which cannot run directly on FrankenPHP images.
+        - |
+            if command -v frankenphp >/dev/null 2>&1; then
+                if [ -z "${WEB_ROOT:-}" ]; then
+                    WEB_ROOT=public
+                    [ -d public ] || WEB_ROOT=tests/public
+                fi
+                if [ ! -d "$WEB_ROOT" ]; then
+                    echo "Web root '$WEB_ROOT' not found. Set WEB_ROOT to the test app's document root." >&2
+                    exit 1
+                fi
+
+                frankenphp php-server --listen 127.0.0.1:8000 --root "$WEB_ROOT" &
+                server_pid=$!
+                trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+
+                # Wait for the listener without requesting a route from the test app.
+                retries=10
+                until php -r 'exit(@fsockopen("127.0.0.1", 8000) ? 0 : 1);'; do
+                    if ! kill -0 "$server_pid" 2>/dev/null || [ "$retries" -eq 0 ]; then
+                        echo "FrankenPHP failed to start on 127.0.0.1:8000" >&2
+                        exit 1
+                    fi
+                    retries=$((retries - 1))
+                    sleep 1
+                done
+            else
+                wall-e add:symfony
+                symfony serve -d
+            fi
         # Execute PhpUnit Tests
-        - vendor/bin/phpunit --log-junit $CI_PROJECT_DIR/full-report.xml
+        - vendor/bin/phpunit --log-junit "$CI_PROJECT_DIR/full-report.xml"
